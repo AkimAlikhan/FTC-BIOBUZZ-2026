@@ -8,8 +8,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
  * Same as "TeleOp", but always starts at (24, 24, 90°):
  *   - ignores the pose / alliance saved by Auto,
  *   - doesn't save its own pose at the end (so it never affects the real TeleOp),
- *   - zeroes the turret at init (turret must face forward),
- *   - Triangle resets to (24, 24, 90°).
+ *   - Triangle resets to (24, 24, 90°) for red, (120, 120, -90°) for blue.
  * Alliance is still chosen in init with DPAD LEFT (red) / RIGHT (blue).
  */
 @TeleOp(name = "TEST: TeleOp (start 24,24)", group = "Test")
@@ -43,6 +42,6 @@ public class TestTeleOp extends MainTeleOp {
                 p.x() - s.x(), p.y() - s.y(), Math.hypot(p.x() - s.x(), p.y() - s.y()), turnedDeg);
         telemetry.addData("Speed", "%.1f in/s  (vx %.1f  vy %.1f)  turn %.0f°/s",
                 Math.hypot(v.vx, v.vy), v.vx, v.vy, Math.toDegrees(v.omega));
-        telemetry.addLine("Triangle = reset to start");
+        telemetry.addLine("Triangle = reset to (24, 24, 90°) red / (120, 120, -90°) blue");
     }
 }

@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.opmodes;
 import static com.pedropathing.api.Paths.curve;
 import static com.pedropathing.api.Paths.line;
 
+import com.pedropathing.drivetrain.DrivePowers;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
@@ -12,6 +13,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.subsystems.Field;
+import org.firstinspires.ftc.teamcode.subsystems.HeadingPID;
 import org.firstinspires.ftc.teamcode.subsystems.Shooter;
 
 /**
@@ -20,10 +22,18 @@ import org.firstinspires.ftc.teamcode.subsystems.Shooter;
  *   1  shoot preload
  *   2  path 1
  *   3  intake on
- *   4  path 2 at half speed
- *   5  shoot
- *   6  path 3 (full speed)
- *   7  stop everything
+ *   4  path 2 into the corner at half speed
+ *   5  path 2b: back out a little (intake still on)
+ *   6  path 2c: back into the corner at half speed (intake still on)
+ *   7  intake off, shoot
+ *   8  path 3 (full speed)
+ *   9  stop everything
+ *
+ * Every path except the last has a time limit: if the robot can't reach the end
+ * (e.g. balls jammed in the corner), it moves on to the next step anyway.
+ *
+ * Every "shoot" step: the robot turns in place to face the hive cell (HeadingPID),
+ * then shoots.
  *
  * Same route as RED AUTO 3, rotated 180° around the field center
  * (x -> 144 - x, y -> 144 - y, heading -> heading + 180°). Edit freely.
@@ -36,7 +46,13 @@ public class BlueAuto3 extends OpMode {
 
     private static final boolean IS_RED = false;
 
-    public static double SLOW_SPEED = 0.5;   // path 2 (fraction of full speed)
+    public static double SLOW_SPEED = 0.5;   // paths 2 and 2c (fraction of full speed)
+
+    // Time limits (seconds): after this the path is abandoned and the next step starts.
+    public static double PATH_1_TIMEOUT  = 3.0;
+    public static double PATH_2_TIMEOUT  = 2.0;
+    public static double PATH_2B_TIMEOUT = 1.5;
+    public static double PATH_2C_TIMEOUT = 2.0;
 
     // ── Poses (inches, degrees) ──────────────────────────────────────────────
     private static final Pose START = new Pose(88.088, 135.713, Math.toRadians(-90));
@@ -46,14 +62,25 @@ public class BlueAuto3 extends OpMode {
                 .linear(Math.toRadians(-90), Math.toRadians(80));
     }
 
-    private Path path2() {
-        return line(new Pose(127.538, 132.317), new Pose(135.633, 134.942))
+    private Path path2() {      // into the corner, intaking
+        return line(new Pose(127.538, 132.317), new Pose(131, 134))
+                .constant(Math.toRadians(80))
+                .with(Constants.foresightConfig.maxPathSpeed.at(SLOW_SPEED));
+    }
+
+    private Path path2b() {     // back out a little
+        return line(new Pose(131, 134), new Pose(124, 124))
+                .constant(Math.toRadians(80));
+    }
+
+    private Path path2c() {     // back into the corner, intaking again
+        return line(new Pose(124, 124), new Pose(131, 134))
                 .constant(Math.toRadians(80))
                 .with(Constants.foresightConfig.maxPathSpeed.at(SLOW_SPEED));
     }
 
     private Path path3() {
-        return curve(new Pose(135.633, 134.942), new Pose(115.644, 82.226), new Pose(130.917, 50.405))
+        return curve(new Pose(131, 134), new Pose(115.644, 82.226), new Pose(130.917, 50.405))
                 .reverseTangent();
     }
 
@@ -62,6 +89,8 @@ public class BlueAuto3 extends OpMode {
         SHOOT_PRELOAD, WAIT_SHOT_1,
         PATH_1,
         PATH_2,
+        PATH_2B,
+        PATH_2C,
         WAIT_SHOT_2,
         PATH_3,
         DONE
@@ -69,8 +98,11 @@ public class BlueAuto3 extends OpMode {
 
     private Follower follower;
     private Shooter shooter;
+    private final HeadingPID headingPID = new HeadingPID();
     private final ElapsedTime matchTimer = new ElapsedTime();
+    private final ElapsedTime stepTimer = new ElapsedTime();
     private Step step = Step.SHOOT_PRELOAD;
+    private String timeouts = "none";
 
     @Override
     public void init() {
@@ -78,60 +110,79 @@ public class BlueAuto3 extends OpMode {
         follower.setPose(START);
         follower.update();
 
-        shooter = new Shooter(hardwareMap, true); // turret must face forward at init
+        shooter = new Shooter(hardwareMap);
         shooter.setAlliance(IS_RED);
 
         telemetry.addLine("BLUE AUTO 3");
         telemetry.addData("Start", "x %.1f  y %.1f  h %.0f°", START.x(), START.y(), Math.toDegrees(START.heading()));
-        telemetry.addLine("Turret must face straight forward now (encoder zeroed).");
         telemetry.update();
     }
 
     @Override
     public void start() {
         matchTimer.reset();
-        step = Step.SHOOT_PRELOAD;
+        go(Step.SHOOT_PRELOAD);
     }
 
     @Override
     public void loop() {
         follower.update();
         Pose pose = follower.pose();
-        if (step != Step.DONE) shooter.update(pose); // after step 7 everything stays off
+        if (step != Step.DONE) shooter.update(pose); // after the last step everything stays off
 
-        boolean pathDone = !follower.isBusy();
+        // Shooting: turn the robot in place to face the hive cell, then the shot fires.
+        if (step != Step.DONE && shooter.isBusy()) {
+            double turn = headingPID.calculate(pose.heading(), shooter.aimHeading(), follower.velocity().omega);
+            follower.manual(new DrivePowers(0, 0, turn));
+            shooter.setAimReady(headingPID.atTarget());
+        } else {
+            headingPID.reset();
+        }
+
         boolean shotDone = !shooter.isBusy();
 
         switch (step) {
-            case SHOOT_PRELOAD:                       // 1
+            case SHOOT_PRELOAD:                                       // 1
                 shooter.shoot();
-                step = Step.WAIT_SHOT_1;
+                go(Step.WAIT_SHOT_1);
                 break;
             case WAIT_SHOT_1:
-                if (shotDone) { follower.follow(path1()); step = Step.PATH_1; }   // 2
+                if (shotDone) { follower.follow(path1()); go(Step.PATH_1); }    // 2
                 break;
             case PATH_1:
-                if (pathDone) {
-                    shooter.setIntake(1);             // 3
-                    follower.follow(path2());         // 4 (half speed)
-                    step = Step.PATH_2;
+                if (pathFinished(PATH_1_TIMEOUT)) {
+                    shooter.setIntake(1);                             // 3
+                    follower.follow(path2());                         // 4 (half speed)
+                    go(Step.PATH_2);
                 }
                 break;
             case PATH_2:
-                if (pathDone) {
+                if (pathFinished(PATH_2_TIMEOUT)) {
+                    follower.follow(path2b());                        // 5 (intake still on)
+                    go(Step.PATH_2B);
+                }
+                break;
+            case PATH_2B:
+                if (pathFinished(PATH_2B_TIMEOUT)) {
+                    follower.follow(path2c());                        // 6 (half speed, intake on)
+                    go(Step.PATH_2C);
+                }
+                break;
+            case PATH_2C:
+                if (pathFinished(PATH_2C_TIMEOUT)) {
                     shooter.setIntake(0);
-                    shooter.shoot();                  // 5
-                    step = Step.WAIT_SHOT_2;
+                    shooter.shoot();                                  // 7
+                    go(Step.WAIT_SHOT_2);
                 }
                 break;
             case WAIT_SHOT_2:
-                if (shotDone) { follower.follow(path3()); step = Step.PATH_3; }   // 6 (full speed)
+                if (shotDone) { follower.follow(path3()); go(Step.PATH_3); }    // 8 (full speed)
                 break;
-            case PATH_3:
-                if (pathDone) {
-                    follower.stop();                  // 7
+            case PATH_3:                                              // last path: no time limit
+                if (!follower.isBusy()) {
+                    follower.stop();                                  // 9
                     shooter.stop();
-                    step = Step.DONE;
+                    go(Step.DONE);
                 }
                 break;
             case DONE:
@@ -142,8 +193,9 @@ public class BlueAuto3 extends OpMode {
         Field.savePose(blackboard, pose, IS_RED);
 
         telemetry.addLine("BLUE AUTO 3");
-        telemetry.addData("Step", step);
+        telemetry.addData("Step", "%s  (%.1f s)", step, stepTimer.seconds());
         telemetry.addData("Time", "%.1f s", matchTimer.seconds());
+        telemetry.addData("Timed out", timeouts);
         telemetry.addData("Robot", "x %.1f  y %.1f  h %.1f°", pose.x(), pose.y(), Math.toDegrees(pose.heading()));
         telemetry.addData("Follower", "%s  %.0f%%", follower.mode(), follower.completion() * 100);
         shooter.addTelemetry(telemetry);
@@ -154,5 +206,20 @@ public class BlueAuto3 extends OpMode {
     public void stop() {
         if (follower != null) Field.savePose(blackboard, follower.pose(), IS_RED);
         if (shooter != null) shooter.stop();
+    }
+
+    /** True when the current path is done, or has taken longer than its time limit. */
+    private boolean pathFinished(double timeoutSec) {
+        if (!follower.isBusy()) return true;
+        if (stepTimer.seconds() > timeoutSec) {
+            timeouts = timeouts.equals("none") ? step.toString() : timeouts + ", " + step;
+            return true;
+        }
+        return false;
+    }
+
+    private void go(Step s) {
+        step = s;
+        stepTimer.reset();
     }
 }

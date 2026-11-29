@@ -12,10 +12,8 @@ Last season's code (Pedro 2.1.2, DECODE) is saved in `archive/2025-26-decode/`. 
 | `teamcode/pedro/Constants.java` | Drivetrain, localizer and Foresight configs, plus `create(hardwareMap)` → `Follower` |
 | `teamcode/pedro/Tuning.java` | `@Tuner` procedures that appear on the AutoTune web page |
 | `teamcode/pedro/procedures/` | Quickstart tuners (left unchanged so upstream updates merge cleanly) |
-| `teamcode/opmodes/RedAuto1.java` | "RED AUTO 1": 18-step auto (paths + shots), saves end pose for TeleOp |
-| `teamcode/opmodes/BlueAuto1.java` | "BLUE AUTO 1": same route rotated 180° around the field center; edit independently |
 | `teamcode/opmodes/RedAuto2.java` / `BlueAuto2.java` | "RED/BLUE AUTO 2": shoot preload, one path, stop |
-| `teamcode/opmodes/RedAuto3.java` / `BlueAuto3.java` | "RED/BLUE AUTO 3": shoot, path 1, intake + path 2 (half speed), shoot, path 3, stop |
+| `teamcode/opmodes/RedAuto3.java` / `BlueAuto3.java` | "RED/BLUE AUTO 3": shoot, path 1, intake into the corner, back out and in again, shoot, path 3, stop; time limit on every path but the last. Blue = red rotated 180° around the field center |
 | `teamcode/opmodes/MainTeleOp.java` | "TeleOp": field-centric drive, alliance select, shoot on LB, intake on RT |
 | `teamcode/opmodes/FlywheelEncoderTest.java` | Prints flywheel `getVelocity()` |
 | `teamcode/opmodes/ServoTuner.java` | Find gate / hood servo positions |
@@ -23,7 +21,9 @@ Last season's code (Pedro 2.1.2, DECODE) is saved in `archive/2025-26-decode/`. 
 | `teamcode/opmodes/FlywheelPIDFTuner.java` | "TUNE: Flywheel PIDF": live kF/kP/kI/kD tuning with rise time, overshoot, feed dip |
 | `teamcode/opmodes/LutFinder.java` | "TUNE: LUT Finder": TeleOp with manual speed/hood, records LUT points |
 | `teamcode/subsystems/FlywheelPIDF.java` | Flywheel velocity controller (gains live here) |
-| `teamcode/subsystems/Shooter.java` | Flywheel, intake, gate, hood, turret aim, shot sequence (shared by Auto + TeleOp) |
+| `teamcode/subsystems/HeadingPID.java` | Turns the robot to face the hive before shooting (gains live here) |
+| `teamcode/opmodes/HeadingPIDTuner.java` | "TUNE: Heading PID": turn test + face-the-hive, live gain tuning |
+| `teamcode/subsystems/Shooter.java` | Flywheel, intake, gate, hood, aim heading, shot sequence (shared by Auto + TeleOp) |
 | `teamcode/subsystems/Field.java` | Red→blue mirroring and the Auto→TeleOp pose handoff (blackboard) |
 
 ## Driver Hub robot configuration names
@@ -37,7 +37,6 @@ Last season's code (Pedro 2.1.2, DECODE) is saved in `archive/2025-26-decode/`. 
 | `flywheel` | Motor | the single flywheel motor (encoder plugged in, REVERSE in code) |
 | `intakeLeft` | Motor | intake roller 1 |
 | `intakeRight` | Motor | intake roller 2 (same direction as intakeLeft) |
-| `bearing` | Motor | turret |
 | `pinpoint` | I2C: goBILDA Pinpoint | odometry computer |
 | `turnAngle` | Servo | hood (single servo) |
 | `gate` | Servo | optional; TeleOp skips it if missing |
@@ -73,7 +72,7 @@ See [TUNING_GUIDE.md](TUNING_GUIDE.md) for the full step-by-step tuning guide.
 | `follower.getPose()` / `setStartingPose()` | `follower.pose()` / `follower.setPose()` |
 | `startTeleopDrive()` + `setTeleOpDrive(...)` | `follower.manual(fwd, strafe, turn)`, or `ManualDrive.driveOrHold(follower, powers)` |
 | Hand-written field-centric | `ManualDrive.fieldCentric(fwd, strafe, turn, heading)` |
-| Path callbacks | Gone. Use a state machine (see `RedAuto1`) or the Ivy command library. |
+| Path callbacks | Gone. Use a state machine (see `RedAuto3`) or the Ivy command library. |
 | `new Pose(x, y, Math.toRadians(h))` | Still works. `PoseFactory.degrees().of(x, y, h)` is nicer, and `.mirrorX(72)` gives the other alliance. |
 
 ### Conventions (checked in the library code)

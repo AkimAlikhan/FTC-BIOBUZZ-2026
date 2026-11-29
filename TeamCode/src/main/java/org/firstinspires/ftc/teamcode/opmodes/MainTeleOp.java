@@ -10,6 +10,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.subsystems.Field;
+import org.firstinspires.ftc.teamcode.subsystems.HeadingPID;
 import org.firstinspires.ftc.teamcode.subsystems.Shooter;
 
 /**
@@ -23,19 +24,26 @@ import org.firstinspires.ftc.teamcode.subsystems.Shooter;
  * GAMEPAD 1
  *   Left stick      drive (field-centric, from this alliance's driver station)
  *   Right stick X   turn
- *   Left bumper     SHOOT: rev flywheel -> open gate -> intake 1 s -> close gate, stop all
+ *   Left bumper     SHOOT: the robot turns to face the hive cell (HeadingPID) while the
+ *                   flywheel spins up -> gate opens -> 4 short feed pulses (flywheel recovers
+ *                   between them) -> close gate, stop all
  *   Right trigger   intake in              Left trigger   intake out
- *   Triangle / Y    reset pose to (24, 24, 90°)
+ *   Triangle / Y    reset pose: red (24, 24, 90°), blue mirrored (120, 120, -90°)
  *
- * Driving is never blocked, including while shooting.
- * Shooter/turret settings live in subsystems/Shooter.java.
+ * While shooting, the heading PID controls turning (right stick is ignored); you can still
+ * drive with the left stick. The shooter is fixed and shoots straight forward.
+ * Shooter settings: subsystems/Shooter.java. Turning gains: subsystems/HeadingPID.java.
  */
 @TeleOp(name = "TeleOp", group = "Competition")
 public class MainTeleOp extends OpMode {
 
     // ── Start pose: the last pose saved on the blackboard (by Auto or a previous TeleOp).
-    // If there is none, this one. Triangle resets to it. Same for both alliances.
-    public static double START_X = 24, START_Y = 24, START_HEADING_DEG = 90;
+    // If there is none, this one. Same for both alliances.
+    public static double START_X = 111.639, START_Y = 10.719, START_HEADING_DEG = 90;   // = BLUE AUTO 2 start
+
+    // ── Triangle reset pose, written for RED. Blue = mirrored through the field center
+    // (x -> 144 - x, y -> 144 - y, heading + 180°), so blue resets to (120, 120, -90°).
+    public static double RESET_X = 24, RESET_Y = 24, RESET_HEADING_DEG = 90;
 
     // ── Field-centric: the field direction each driver faces. Red drivers stand at the
     // left wall (look toward +x), blue drivers at the right wall (look toward -x).
@@ -45,6 +53,7 @@ public class MainTeleOp extends OpMode {
     protected Localizer localizer;
     protected Mecanum drivetrain;
     protected Shooter shooter;
+    protected final HeadingPID headingPID = new HeadingPID();
 
     protected boolean isRed = true;
     private boolean lastTriangle = false;
@@ -67,11 +76,10 @@ public class MainTeleOp extends OpMode {
         localizer  = Constants.createLocalizer(hardwareMap);
         drivetrain = Constants.createDrivetrain(hardwareMap);
 
-        // After an Auto: keep its pose, alliance and turret encoder count.
-        // No Auto since the app started: the turret must face forward now (encoder is zeroed).
+        // Pose + alliance from the last Auto/TeleOp, if any.
         autoPose = useSavedPose() ? Field.loadPose(blackboard) : null;
         isRed    = useSavedPose() ? Field.loadRed(blackboard, true) : true;
-        shooter  = new Shooter(hardwareMap, autoPose == null);
+        shooter  = new Shooter(hardwareMap);
     }
 
     @Override
@@ -87,7 +95,6 @@ public class MainTeleOp extends OpMode {
         } else {
             Pose s = startPose();
             telemetry.addData("Start pose", "x %.1f  y %.1f  h %.0f°", s.x(), s.y(), Math.toDegrees(s.heading()));
-            telemetry.addLine("Turret must face straight forward now (encoder zeroed).");
         }
         telemetry.update();
     }
@@ -104,28 +111,39 @@ public class MainTeleOp extends OpMode {
         Pose pose = localizer.pose();
 
         boolean triangle = gamepad1.triangle;
-        if (triangle && !lastTriangle) localizer.setPose(startPose());
+        if (triangle && !lastTriangle) localizer.setPose(resetPose());
         lastTriangle = triangle;
+
+        // ── Shooter (computes the aim heading for this pose) ─────────────────
+        shooter.setIntake(gamepad1.right_trigger - gamepad1.left_trigger);
+        if (gamepad1.left_bumper) shooter.shoot();
+        extraControls(pose);
+        shooter.update(pose);
+
+        // ── Turning: heading PID while shooting, the driver otherwise ────────
+        double turn;
+        if (shooter.isBusy()) {
+            turn = headingPID.calculate(pose.heading(), shooter.aimHeading(), localizer.velocity().omega);
+            shooter.setAimReady(headingPID.atTarget());
+        } else {
+            headingPID.reset();
+            turn = -gamepad1.right_stick_x * 0.7;   // Pedro: +turn = CCW
+        }
 
         // ── Drive: always active, field-centric from this alliance's driver station ─
         double driverForward = Math.toRadians(isRed ? RED_DRIVER_FORWARD_DEG : BLUE_DRIVER_FORWARD_DEG);
         DrivePowers powers = ManualDrive.fieldCentric(
                 -gamepad1.left_stick_y,
                 -gamepad1.left_stick_x,          // Pedro: +strafe = left
-                -gamepad1.right_stick_x * 0.7,   // Pedro: +turn = CCW
+                turn,
                 pose.heading() - driverForward);
         drivetrain.drive(powers, true);
-
-        // ── Shooter ──────────────────────────────────────────────────────────
-        shooter.setIntake(gamepad1.right_trigger - gamepad1.left_trigger);
-        if (gamepad1.left_bumper) shooter.shoot();
-        extraControls(pose);
-        shooter.update(pose);
 
         telemetry.addLine(title());
         telemetry.addData("Alliance", isRed ? "RED" : "BLUE");
         telemetry.addData("Robot", "x %.1f  y %.1f  h %.1f°", pose.x(), pose.y(), Math.toDegrees(pose.heading()));
         shooter.addTelemetry(telemetry);
+        if (shooter.isBusy()) telemetry.addData("Heading error", "%.1f°", headingPID.errorDeg());
         extraTelemetry();
         telemetry.update();
     }
@@ -135,6 +153,11 @@ public class MainTeleOp extends OpMode {
         if (localizer != null && savePoseOnStop()) Field.savePose(blackboard, localizer.pose(), isRed);
         if (drivetrain != null) drivetrain.stop();
         if (shooter != null) shooter.stop();
+    }
+
+    /** Triangle reset: RESET_X/Y/HEADING for red, mirrored through the field center for blue. */
+    protected Pose resetPose() {
+        return Field.pose(isRed, RESET_X, RESET_Y, RESET_HEADING_DEG);
     }
 
     protected Pose startPose() {

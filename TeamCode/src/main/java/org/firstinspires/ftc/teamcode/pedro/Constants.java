@@ -2,7 +2,10 @@ package org.firstinspires.ftc.teamcode.pedro;
 
 import com.pedropathing.algorithm.Foresight;
 import com.pedropathing.algorithm.ForesightConfig;
+import com.pedropathing.controllers.Controller;   // used by the pasted foresightConfig
 import com.pedropathing.follower.Follower;
+import com.pedropathing.math.Matrix;              // used by the pasted foresightConfig
+import com.pedropathing.math.Vector2D;            // used by the pasted foresightConfig
 import com.pedropathing.revhub.drivetrains.Mecanum;
 import com.pedropathing.revhub.drivetrains.MecanumConfig;
 import com.pedropathing.revhub.localizers.PinpointConfig;
@@ -82,8 +85,31 @@ public class Constants {
      * Those fields are required. ForesightConfig rejects a config without them,
      * so this stays null until it is tuned, rather than holding guessed values.
      */
-    public static ForesightConfig foresightConfig = null;
+    public static ForesightConfig foresightConfig = new ForesightConfig(
+            c -> {
+                Controller primaryTranslationalForward = Controller.proportional(0.3657454212887792);
+                Controller secondaryTranslationalForward = Controller.proportional(0.13513316026855704);
+                Controller primaryTranslationalLateral = Controller.proportional(0.6986362989828426);
+                Controller secondaryTranslationalLateral = Controller.proportional(0.25812744456843983);
 
+                c.forwardTranslational.set(Controller.piecewise(secondaryTranslationalForward).put(2.5, primaryTranslationalForward));
+                c.strafeTranslational.set(Controller.piecewise(secondaryTranslationalLateral).put(2.5, primaryTranslationalLateral));
+
+                c.coast.set(Controller.proportionalFeedforward(0.013718890563885781));
+                c.brake.set(Controller.proportionalFeedforward(0.011661056979302914));
+
+                c.headingFeedback.set(Controller.proportional(7.9699651795297655));
+                c.headingBrakeCoefficients.set(Vector2D.cartesian(0.03716153496390899, 0.015187186305193197));
+
+                c.linearBrakeCoefficients.set(Matrix.diag(0.09870409173267226, 0.026347731302831683));
+                c.quadraticBrakeCoefficients.set(Matrix.diag(0.0020823514702692602, 0.003019223033551341));
+
+                c.maxAchievableForwardVelocity.set(78.79261861245347);
+                c.maxAchievableStrafeVelocity.set(61.94147031934974);
+                c.naturalForwardDeceleration.set(59.475507991488314);
+                c.naturalStrafeDeceleration.set(77.65965168973962);
+            }
+    );
     public static boolean foresightTuned() {
         return foresightConfig != null;
     }

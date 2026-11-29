@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.opmodes;
 
 import static com.pedropathing.api.Paths.line;
 
+import com.pedropathing.drivetrain.DrivePowers;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
@@ -11,6 +12,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.subsystems.Field;
+import org.firstinspires.ftc.teamcode.subsystems.HeadingPID;
 import org.firstinspires.ftc.teamcode.subsystems.Shooter;
 
 /**
@@ -20,6 +22,9 @@ import org.firstinspires.ftc.teamcode.subsystems.Shooter;
  *   1  shoot preload
  *   2  drive the path
  *   3  stop everything
+ *
+ * Every "shoot" step: the robot turns in place to face the hive cell (HeadingPID),
+ * then shoots.
  *
  * The final pose + alliance go to the blackboard for TeleOp.
  * Needs a tuned Foresight config (Constants.create throws until then).
@@ -44,6 +49,7 @@ public class RedAuto2 extends OpMode {
 
     private Follower follower;
     private Shooter shooter;
+    private final HeadingPID headingPID = new HeadingPID();
     private final ElapsedTime matchTimer = new ElapsedTime();
     private Step step = Step.SHOOT_PRELOAD;
 
@@ -53,12 +59,11 @@ public class RedAuto2 extends OpMode {
         follower.setPose(START);
         follower.update();
 
-        shooter = new Shooter(hardwareMap, true); // turret must face forward at init
+        shooter = new Shooter(hardwareMap);
         shooter.setAlliance(IS_RED);
 
         telemetry.addLine("RED AUTO 2");
         telemetry.addData("Start", "x %.1f  y %.1f  h %.0f°", START.x(), START.y(), Math.toDegrees(START.heading()));
-        telemetry.addLine("Turret must face straight forward now (encoder zeroed).");
         telemetry.update();
     }
 
@@ -74,6 +79,15 @@ public class RedAuto2 extends OpMode {
         Pose pose = follower.pose();
         // Nothing moves during the start delay, or after step 3.
         if (step != Step.WAIT_START && step != Step.DONE) shooter.update(pose);
+
+        // Shooting: turn the robot in place to face the hive cell, then the shot fires.
+        if (step != Step.DONE && shooter.isBusy()) {
+            double turn = headingPID.calculate(pose.heading(), shooter.aimHeading(), follower.velocity().omega);
+            follower.manual(new DrivePowers(0, 0, turn));
+            shooter.setAimReady(headingPID.atTarget());
+        } else {
+            headingPID.reset();
+        }
 
         switch (step) {
             case WAIT_START:                                      // 0

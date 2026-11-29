@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Find LUT values: everything works like "TeleOp" (drive, turret aim, intake, LB shot),
+ * Find LUT values: everything works like "TeleOp" (drive, turn-to-aim, intake, LB shot),
  * but flywheel velocity and hood are set by hand, and you record the ones that score.
  * Always starts at (24, 24, 90°) - place the robot on that tile corner, facing +y - and never touches the Auto/TeleOp saved pose.
  *
@@ -31,7 +31,7 @@ public class LutFinder extends MainTeleOp {
 
     public static double START_X = 24, START_Y = 24, START_HEADING_DEG = 90;
 
-    private double vel = 1300;
+    private double vel = Shooter.FIXED_VELOCITY;
     private double hood = Shooter.HOOD_POS;
     private final List<double[]> points = new ArrayList<>(); // {distance, velocity, hood}
 
@@ -79,10 +79,12 @@ public class LutFinder extends MainTeleOp {
         telemetry.addLine("── LUT FINDER ──");
         Pose pose = localizer.pose();
         telemetry.addData("Robot", "x %.1f  y %.1f  h %.1f°", pose.x(), pose.y(), Math.toDegrees(pose.heading()));
+        double toHigh = isRed ? Shooter.SWITCH_TO_HIGH_Y : 144 - Shooter.SWITCH_TO_HIGH_Y;
+        double toLow  = isRed ? Shooter.SWITCH_TO_LOW_Y  : 144 - Shooter.SWITCH_TO_LOW_Y;
         telemetry.addData("Hive cell", "%s  (%.0f, %.0f)   switches at y = %.0f",
                 shooter.aimingHigh() ? "HIGH" : "LOW", shooter.targetX(), shooter.targetY(),
-                isRed ? Shooter.SPLIT_Y : 144 - Shooter.SPLIT_Y);
-        telemetry.addData("Distance to hive", "%.1f in   (from turret center)", shooter.distance());
+                shooter.aimingHigh() ? toLow : toHigh);
+        telemetry.addData("Distance to hive", "%.1f in   (from the shooter)", shooter.distance());
         telemetry.addData("Manual velocity", "%.0f   (DPAD U/D)", vel);
         telemetry.addData("Manual hood", "%.2f   (DPAD L/R)", hood);
         telemetry.addLine("A record | X undo | B load LUT value | LB shoot");

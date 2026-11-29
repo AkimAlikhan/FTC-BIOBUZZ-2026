@@ -115,9 +115,9 @@ The real Shooter uses this exact controller, so the match TeleOp and autos behav
 
 ## 4. Shooting LUT (*TUNE: LUT Finder (start 24,24)*)
 
-The LUT maps **distance from the turret to the target** to **flywheel speed** and **hood position**.
+The LUT maps **distance from the shooter to the target** to **flywheel speed** and **hood position**.
 
-Everything works like TeleOp (drive, turret auto-aim, LB to shoot, RT for intake), but speed and hood are manual:
+Everything works like TeleOp (drive, turn-to-aim, LB to shoot, RT for intake), but speed and hood are manual:
 
 | Button | Does |
 |---|---|
@@ -153,5 +153,33 @@ Steps:
 ## 5. Check everything
 
 - **TEST: TeleOp (start 24,24):** same as TeleOp, but always starts at (24, 24, 90°), never loads or saves the auto pose, and shows a **POSITION** block. Use it for driving practice and odometry checks without touching the real TeleOp's saved pose.
-- **RED / BLUE AUTO 1 and 2:** the turret must face straight forward at INIT. Watch the "Step" line in telemetry.
+- **RED / BLUE AUTO 2 and 3:** watch the "Step" line in telemetry.
 - **TeleOp** after an auto: it should start where the auto ended, with the alliance already set.
+
+---
+
+## 6. Heading PID: turning the robot to face the hive (*TUNE: Heading PID*)
+
+The shooter is fixed to the robot. When shooting, the **whole robot turns** to face the hive cell
+(`subsystems/HeadingPID.java`), in TeleOp, the LUT Finder and every auto. A shot fires once the
+robot is lined up **and** the flywheel is at speed (or after `Shooter.AIM_TIMEOUT_SEC` = 3 s).
+
+| Button | Does |
+|---|---|
+| ✕ Cross | turn test: 0 → +45 → −45 → +90 → −90 → +180 → 0 (relative), then stops |
+| □ Square | face the hive cell and hold (press again to stop) |
+| ○ Circle | stop turning |
+| Sticks | drive by hand while nothing runs |
+| D-pad ◄ / ► | pick kP / kI / kD / kS / max turn |
+| D-pad ▲ / ▼ | change it, live |
+
+Place the robot at (24, 24) facing 90° and choose the alliance in INIT.
+
+1. **kS first:** set kP = 0, run small turns. Raise kS until the robot *just* starts turning. Then back off a bit.
+2. **kP:** raise until the 45° and 90° turns are quick (under ~0.5–0.8 s) without swinging past.
+3. **kD:** if it overshoots or wobbles at the end, raise kD. It brakes the turn based on how fast it's spinning.
+4. **kI:** usually 0. Only if it always stops 1–2° short.
+5. **Max turn:** lower it if the 180° turn is too violent.
+6. **Square:** check it really faces the hive from a few spots on the field.
+7. Copy the printed `KP = …; KI = …; KD = …; KS = …; MAX_TURN = …;` into `HeadingPID.java`.
+
