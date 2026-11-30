@@ -47,7 +47,7 @@ public class Shooter {
     public static double MIDDLE_X_MAX = 72;
 
     // ── Flywheel (1 motor). Gains live in FlywheelPIDF (tune with "TUNE: Flywheel PIDF"). ─
-    public static double AT_SPEED_TOLERANCE = 50; // ticks/s
+    public static double AT_SPEED_TOLERANCE = 80; // ticks/s
     public static DcMotorSimple.Direction FLYWHEEL_DIR = DcMotorSimple.Direction.REVERSE;
 
     // ── Shot timing (2025-26 values) ─────────────────────────────────────────
@@ -63,14 +63,14 @@ public class Shooter {
     //          for at least GAP_MIN_SEC. GAP_MAX_SEC is only a safety, so a shot never hangs.
     //   last ball: intake runs FINAL_FEED_SEC so nothing is left inside.
     public static int    BALLS              = 4;
-    public static double FEED_POWER         = 0.7;
+    public static double FEED_POWER         = 0.85;
     public static double SHOT_DIP           = 60;    // ticks/s drop = "a ball went in"
-    public static double FEED_PULSE_MAX_SEC = 0.3;
-    public static double GAP_MIN_SEC        = 0.05;
-    public static double GAP_MAX_SEC        = 0.8;
-    public static double RECOVER_BELOW      = 80;    // ticks/s below target that is OK to feed
-    public static double RECOVER_ABOVE      = 60;    // ticks/s above target that is OK to feed
-    public static double FINAL_FEED_SEC     = 0.5;
+    public static double FEED_PULSE_MAX_SEC = 0.25;
+    public static double GAP_MIN_SEC        = 0.02;
+    public static double GAP_MAX_SEC        = 0.4;
+    public static double RECOVER_BELOW      = 110;    // ticks/s below target that is OK to feed
+    public static double RECOVER_ABOVE      = 100;    // ticks/s above target that is OK to feed
+    public static double FINAL_FEED_SEC     = 0.35;
 
     // ── Intake (2 motors, same direction) ────────────────────────────────────
     public static DcMotorSimple.Direction INTAKE_LEFT_DIR  = DcMotorSimple.Direction.FORWARD;

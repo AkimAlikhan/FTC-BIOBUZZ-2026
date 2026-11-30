@@ -32,7 +32,7 @@ import org.firstinspires.ftc.teamcode.subsystems.Shooter;
 @Autonomous(name = "RED AUTO 2", group = "Competition", preselectTeleOp = "TeleOp")
 public class RedAuto2 extends OpMode {
 
-    public static double START_DELAY_SEC = 5.0;   // step 0
+    public static double START_DELAY_SEC = 9.0;   // step 0
 
     private static final boolean IS_RED = true;
 

@@ -22,12 +22,13 @@ import org.firstinspires.ftc.teamcode.subsystems.Shooter;
  *   1  shoot preload
  *   2  path 1
  *   3  intake on
- *   4  path 2 into the corner at half speed
- *   5  path 2b: back out a little (intake still on)
- *   6  path 2c: back into the corner at half speed (intake still on)
- *   7  intake off, shoot
- *   8  path 3 (full speed)
- *   9  stop everything
+ *   4  path 2 into the corner (135, 134) at half speed
+ *   5  path 2b: back out to (124, 124) (intake still on)
+ *   6  path 2c: back into the corner (135, 134) at half speed (intake still on)
+ *   7  path 2d: drive to the shooting spot (120, 120) (intake still on)
+ *   8  intake off, shoot
+ *   9  path 3: park (full speed)
+ *  10  stop everything
  *
  * Every path except the last has a time limit: if the robot can't reach the end
  * (e.g. balls jammed in the corner), it moves on to the next step anyway.
@@ -53,6 +54,7 @@ public class BlueAuto3 extends OpMode {
     public static double PATH_2_TIMEOUT  = 2.0;
     public static double PATH_2B_TIMEOUT = 1.5;
     public static double PATH_2C_TIMEOUT = 2.0;
+    public static double PATH_2D_TIMEOUT = 2.0;
 
     // ── Poses (inches, degrees) ──────────────────────────────────────────────
     private static final Pose START = new Pose(88.088, 135.713, Math.toRadians(-90));
@@ -63,24 +65,29 @@ public class BlueAuto3 extends OpMode {
     }
 
     private Path path2() {      // into the corner, intaking
-        return line(new Pose(127.538, 132.317), new Pose(131, 134))
+        return line(new Pose(127.538, 132.317), new Pose(135, 134))
                 .constant(Math.toRadians(80))
                 .with(Constants.foresightConfig.maxPathSpeed.at(SLOW_SPEED));
     }
 
     private Path path2b() {     // back out a little
-        return line(new Pose(131, 134), new Pose(124, 124))
+        return line(new Pose(135, 134), new Pose(124, 124))
                 .constant(Math.toRadians(80));
     }
 
     private Path path2c() {     // back into the corner, intaking again
-        return line(new Pose(124, 124), new Pose(131, 134))
+        return line(new Pose(124, 124), new Pose(135, 134))
                 .constant(Math.toRadians(80))
                 .with(Constants.foresightConfig.maxPathSpeed.at(SLOW_SPEED));
     }
 
-    private Path path3() {
-        return curve(new Pose(131, 134), new Pose(115.644, 82.226), new Pose(130.917, 50.405))
+    private Path path2d() {     // to the shooting spot
+        return line(new Pose(135, 134), new Pose(120, 120))
+                .constant(Math.toRadians(80));
+    }
+
+    private Path path3() {      // park
+        return curve(new Pose(120, 120), new Pose(115.644, 82.226), new Pose(130.917, 50.405))
                 .reverseTangent();
     }
 
@@ -91,6 +98,7 @@ public class BlueAuto3 extends OpMode {
         PATH_2,
         PATH_2B,
         PATH_2C,
+        PATH_2D,
         WAIT_SHOT_2,
         PATH_3,
         DONE
@@ -170,17 +178,23 @@ public class BlueAuto3 extends OpMode {
                 break;
             case PATH_2C:
                 if (pathFinished(PATH_2C_TIMEOUT)) {
+                    follower.follow(path2d());                        // 7 (intake still on)
+                    go(Step.PATH_2D);
+                }
+                break;
+            case PATH_2D:
+                if (pathFinished(PATH_2D_TIMEOUT)) {
                     shooter.setIntake(0);
-                    shooter.shoot();                                  // 7
+                    shooter.shoot();                                  // 8
                     go(Step.WAIT_SHOT_2);
                 }
                 break;
             case WAIT_SHOT_2:
-                if (shotDone) { follower.follow(path3()); go(Step.PATH_3); }    // 8 (full speed)
+                if (shotDone) { follower.follow(path3()); go(Step.PATH_3); }    // 9 park (full speed)
                 break;
             case PATH_3:                                              // last path: no time limit
                 if (!follower.isBusy()) {
-                    follower.stop();                                  // 9
+                    follower.stop();                                  // 10
                     shooter.stop();
                     go(Step.DONE);
                 }

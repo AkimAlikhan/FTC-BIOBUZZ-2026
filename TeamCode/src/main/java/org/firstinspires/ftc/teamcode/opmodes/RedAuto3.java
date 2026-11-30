@@ -22,12 +22,13 @@ import org.firstinspires.ftc.teamcode.subsystems.Shooter;
  *   1  shoot preload
  *   2  path 1
  *   3  intake on
- *   4  path 2 into the corner at half speed
- *   5  path 2b: back out a little (intake still on)
- *   6  path 2c: back into the corner at half speed (intake still on)
- *   7  intake off, shoot
- *   8  path 3 (full speed)
- *   9  stop everything
+ *   4  path 2 into the corner (9, 10) at half speed
+ *   5  path 2b: back out to (20, 20) (intake still on)
+ *   6  path 2c: back into the corner (9, 10) at half speed (intake still on)
+ *   7  path 2d: drive to the shooting spot (24, 24) (intake still on)
+ *   8  intake off, shoot
+ *   9  path 3: park (full speed)
+ *  10  stop everything
  *
  * Every path except the last has a time limit: if the robot can't reach the end
  * (e.g. balls jammed in the corner), it moves on to the next step anyway.
@@ -50,6 +51,7 @@ public class RedAuto3 extends OpMode {
     public static double PATH_2_TIMEOUT  = 2.0;
     public static double PATH_2B_TIMEOUT = 1.5;
     public static double PATH_2C_TIMEOUT = 2.0;
+    public static double PATH_2D_TIMEOUT = 2.0;
 
     // ── Poses (inches, degrees) ──────────────────────────────────────────────
     private static final Pose START = new Pose(55.912, 8.287, Math.toRadians(90));
@@ -60,24 +62,29 @@ public class RedAuto3 extends OpMode {
     }
 
     private Path path2() {      // into the corner, intaking
-        return line(new Pose(16.462, 11.683), new Pose(13, 10))
+        return line(new Pose(16.462, 11.683), new Pose(9, 10))
                 .constant(Math.toRadians(-100))
                 .with(Constants.foresightConfig.maxPathSpeed.at(SLOW_SPEED));
     }
 
     private Path path2b() {     // back out a little
-        return line(new Pose(13, 10), new Pose(20, 20))
+        return line(new Pose(9, 10), new Pose(20, 20))
                 .constant(Math.toRadians(-100));
     }
 
     private Path path2c() {     // back into the corner, intaking again
-        return line(new Pose(20, 20), new Pose(13, 10))
+        return line(new Pose(20, 20), new Pose(9, 10))
                 .constant(Math.toRadians(-100))
                 .with(Constants.foresightConfig.maxPathSpeed.at(SLOW_SPEED));
     }
 
-    private Path path3() {
-        return curve(new Pose(13, 10), new Pose(28.356, 61.774), new Pose(13.083, 93.595))
+    private Path path2d() {     // to the shooting spot
+        return line(new Pose(9, 10), new Pose(24, 24))
+                .constant(Math.toRadians(-100));
+    }
+
+    private Path path3() {      // park
+        return curve(new Pose(24, 24), new Pose(28.356, 61.774), new Pose(13.083, 93.595))
                 .reverseTangent();
     }
 
@@ -88,6 +95,7 @@ public class RedAuto3 extends OpMode {
         PATH_2,
         PATH_2B,
         PATH_2C,
+        PATH_2D,
         WAIT_SHOT_2,
         PATH_3,
         DONE
@@ -167,17 +175,23 @@ public class RedAuto3 extends OpMode {
                 break;
             case PATH_2C:
                 if (pathFinished(PATH_2C_TIMEOUT)) {
+                    follower.follow(path2d());                        // 7 (intake still on)
+                    go(Step.PATH_2D);
+                }
+                break;
+            case PATH_2D:
+                if (pathFinished(PATH_2D_TIMEOUT)) {
                     shooter.setIntake(0);
-                    shooter.shoot();                                  // 7
+                    shooter.shoot();                                  // 8
                     go(Step.WAIT_SHOT_2);
                 }
                 break;
             case WAIT_SHOT_2:
-                if (shotDone) { follower.follow(path3()); go(Step.PATH_3); }    // 8 (full speed)
+                if (shotDone) { follower.follow(path3()); go(Step.PATH_3); }    // 9 park (full speed)
                 break;
             case PATH_3:                                              // last path: no time limit
                 if (!follower.isBusy()) {
-                    follower.stop();                                  // 9
+                    follower.stop();                                  // 10
                     shooter.stop();
                     go(Step.DONE);
                 }
