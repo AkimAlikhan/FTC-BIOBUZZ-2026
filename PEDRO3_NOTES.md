@@ -34,8 +34,8 @@ Last season's code (Pedro 2.1.2, DECODE) is saved in `archive/2025-26-decode/`. 
 | `fr` | Motor | front right drive |
 | `bl` | Motor | back left drive |
 | `br` | Motor | back right drive |
-| `flywheel` | Motor | flywheel motor 1, **with the encoder** (direction: `FlywheelMotors.DIR_1`) |
-| `flywheel2` | Motor | flywheel motor 2, no encoder, same wheel (direction: `FlywheelMotors.DIR_2`) |
+| `flywheel` | Motor | flywheel motor 1, encoder plugged in (direction: `FlywheelMotors.DIR_1`) |
+| `flywheel2` | Motor | flywheel motor 2, encoder plugged in, same wheel (direction: `FlywheelMotors.DIR_2`). Speed = higher of the two encoders |
 | `intakeLeft` | Motor | intake roller 1 |
 | `intakeRight` | Motor | intake roller 2 (same direction as intakeLeft) |
 | `pinpoint` | I2C: goBILDA Pinpoint | odometry computer |

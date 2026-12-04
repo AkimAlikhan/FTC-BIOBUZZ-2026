@@ -111,6 +111,10 @@ public class FlywheelPIDFTuner extends OpMode {
 
         Graphs.add("Flywheel target", spinning ? target : 0);
         Graphs.add("Flywheel actual", vel);
+        Graphs.add("Flywheel enc 1", flywheel.velocity1());
+        Graphs.add("Flywheel enc 2", flywheel.velocity2());
+        String encWarn = flywheel.encoderWarning();
+        if (encWarn != null) telemetry.addData("⚠ Flywheel", encWarn);
         Graphs.add("Flywheel power", power);
 
         // ── Telemetry ────────────────────────────────────────────────────────

@@ -298,10 +298,15 @@ public class Shooter {
         t.addData("Shooter", state == State.SHOOT
                 ? "SHOOT (ball " + Math.min(ballsFed + 1, BALLS) + " of " + BALLS + ", " + ballsDetected + " seen hitting)"
                 : state.toString());
-        t.addData("Flywheel", "target %.0f  actual %.0f  pwr %.2f", targetVel, flyVel, flyPower);
+        t.addData("Flywheel", "target %.0f  actual %.0f  pwr %.2f   (enc %.0f / %.0f)",
+                targetVel, flyVel, flyPower, flywheel.velocity1(), flywheel.velocity2());
+        String encWarn = flywheel.encoderWarning();
+        if (encWarn != null) t.addData("⚠ Flywheel", encWarn);
 
         Graphs.add("Flywheel target", targetVel);
         Graphs.add("Flywheel actual", flyVel);
+        Graphs.add("Flywheel enc 1", flywheel.velocity1());
+        Graphs.add("Flywheel enc 2", flywheel.velocity2());
         Graphs.add("Flywheel power", flyPower);
         Graphs.add("Distance to hive", realDist);
     }
