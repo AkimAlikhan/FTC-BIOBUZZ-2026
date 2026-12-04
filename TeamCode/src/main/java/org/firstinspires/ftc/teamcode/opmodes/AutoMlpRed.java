@@ -1,5 +1,9 @@
 package org.firstinspires.ftc.teamcode.opmodes;
 
+import org.firstinspires.ftc.teamcode.subsystems.Graphs;
+
+import org.firstinspires.ftc.teamcode.subsystems.Hubs;
+
 import static com.pedropathing.api.Paths.line;
 
 import com.pedropathing.follower.Follower;
@@ -41,6 +45,7 @@ public class AutoMlpRed extends OpMode {
 
     @Override
     public void init() {
+        Hubs.bulkCachingAuto(hardwareMap);   // faster loops
         follower = Constants.create(hardwareMap);
         follower.setPose(START);
         follower.update();
@@ -76,6 +81,7 @@ public class AutoMlpRed extends OpMode {
         telemetry.addData("Robot", "x %.1f  y %.1f  h %.1f°", pose.x(), pose.y(), Math.toDegrees(pose.heading()));
         telemetry.addData("Follower", "%s  %.0f%%", follower.mode(), follower.completion() * 100);
         telemetry.update();
+        Graphs.send();
     }
 
     @Override

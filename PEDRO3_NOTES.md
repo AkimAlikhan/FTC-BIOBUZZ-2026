@@ -16,14 +16,14 @@ Last season's code (Pedro 2.1.2, DECODE) is saved in `archive/2025-26-decode/`. 
 | `teamcode/opmodes/RedAuto3.java` / `BlueAuto3.java` | "RED/BLUE AUTO 3": shoot, path 1, intake into the corner, back out and in again, shoot, path 3, stop; time limit on every path but the last. Blue = red rotated 180° around the field center |
 | `teamcode/opmodes/MainTeleOp.java` | "TeleOp": field-centric drive, alliance select, shoot on LB, intake on RT |
 | `teamcode/opmodes/FlywheelEncoderTest.java` | Prints flywheel `getVelocity()` |
-| `teamcode/opmodes/ServoTuner.java` | Find gate / hood servo positions |
+| `teamcode/opmodes/ServoTuner.java` | Find gate servo positions |
 | `teamcode/opmodes/TestTeleOp.java` | "TEST: TeleOp (start 24,24)": TeleOp that always starts at (24,24,90°) and shows position |
 | `teamcode/opmodes/FlywheelPIDFTuner.java` | "TUNE: Flywheel PIDF": live kF/kP/kI/kD tuning with rise time, overshoot, feed dip |
-| `teamcode/opmodes/LutFinder.java` | "TUNE: LUT Finder": TeleOp with manual speed/hood, records LUT points |
+| `teamcode/opmodes/LutFinder.java` | "TUNE: LUT Finder": TeleOp with manual flywheel speed, records LUT points |
 | `teamcode/subsystems/FlywheelPIDF.java` | Flywheel velocity controller (gains live here) |
 | `teamcode/subsystems/HeadingPID.java` | Turns the robot to face the hive before shooting (gains live here) |
 | `teamcode/opmodes/HeadingPIDTuner.java` | "TUNE: Heading PID": turn test + face-the-hive, live gain tuning |
-| `teamcode/subsystems/Shooter.java` | Flywheel, intake, gate, hood, aim heading, shot sequence (shared by Auto + TeleOp) |
+| `teamcode/subsystems/Shooter.java` | Flywheel (2 motors), intake, gate, aim heading, shot sequence (shared by Auto + TeleOp) |
 | `teamcode/subsystems/Field.java` | Red→blue mirroring and the Auto→TeleOp pose handoff (blackboard) |
 
 ## Driver Hub robot configuration names
@@ -34,14 +34,20 @@ Last season's code (Pedro 2.1.2, DECODE) is saved in `archive/2025-26-decode/`. 
 | `fr` | Motor | front right drive |
 | `bl` | Motor | back left drive |
 | `br` | Motor | back right drive |
-| `flywheel` | Motor | the single flywheel motor (encoder plugged in, REVERSE in code) |
+| `flywheel` | Motor | flywheel motor 1, **with the encoder** (direction: `FlywheelMotors.DIR_1`) |
+| `flywheel2` | Motor | flywheel motor 2, no encoder, same wheel (direction: `FlywheelMotors.DIR_2`) |
 | `intakeLeft` | Motor | intake roller 1 |
 | `intakeRight` | Motor | intake roller 2 (same direction as intakeLeft) |
 | `pinpoint` | I2C: goBILDA Pinpoint | odometry computer |
-| `turnAngle` | Servo | hood (single servo) |
+| `flowerLeft` | Servo | flower arm servo A (synced with flowerRight, calibrate with TUNE: Synced Servos) |
+| `flowerRight` | Servo | flower arm servo B (mounted mirrored) |
 | `gate` | Servo | optional; TeleOp skips it if missing |
 
+No hood on this robot.
+
 See [TUNING_GUIDE.md](TUNING_GUIDE.md) for the full step-by-step tuning guide.
+See [SLOTH_GUIDE.md](SLOTH_GUIDE.md) for fast (~2 s) code uploads with Sloth.
+See [PANELS_GUIDE.md](PANELS_GUIDE.md) for live tuning in Panels.
 
 ## Bring-up order (AutoTune)
 

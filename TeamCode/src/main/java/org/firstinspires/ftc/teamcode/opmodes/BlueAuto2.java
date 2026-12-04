@@ -1,5 +1,9 @@
 package org.firstinspires.ftc.teamcode.opmodes;
 
+import org.firstinspires.ftc.teamcode.subsystems.Graphs;
+
+import org.firstinspires.ftc.teamcode.subsystems.Hubs;
+
 import static com.pedropathing.api.Paths.line;
 
 import com.pedropathing.drivetrain.DrivePowers;
@@ -58,6 +62,7 @@ public class BlueAuto2 extends OpMode {
 
     @Override
     public void init() {
+        Hubs.bulkCachingAuto(hardwareMap);   // faster loops
         follower = Constants.create(hardwareMap);
         follower.setPose(START);
         follower.update();
@@ -127,6 +132,7 @@ public class BlueAuto2 extends OpMode {
         telemetry.addData("Follower", "%s  %.0f%%", follower.mode(), follower.completion() * 100);
         shooter.addTelemetry(telemetry);
         telemetry.update();
+        Graphs.send();
     }
 
     @Override

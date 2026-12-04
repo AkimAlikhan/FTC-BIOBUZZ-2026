@@ -7,7 +7,8 @@ import com.qualcomm.robotcore.hardware.Servo;
 import org.firstinspires.ftc.teamcode.subsystems.Shooter;
 
 /**
- * Find servo positions (gate open/close, hood range, ...).
+ * Find single-servo positions (gate open / close, ...).
+ * For the flower arm (2 servos on one shaft) use "TUNE: Synced Servos" instead.
  *
  * GAMEPAD 1
  *   DPAD LEFT / RIGHT   select servo
@@ -16,14 +17,14 @@ import org.firstinspires.ftc.teamcode.subsystems.Shooter;
  *   A                   jump to 0.5
  *
  * Servos don't move until you press PLAY. Each then goes to its START value below.
- * Write the numbers you like into subsystems/Shooter.java (GATE_OPEN, GATE_CLOSE, HOOD_POS).
+ * Write the numbers you like into subsystems/Shooter.java (GATE_OPEN, GATE_CLOSE).
  * To tune more servos, add their Driver Hub names to NAMES.
  */
 @TeleOp(name = "TUNE: Servo Positions", group = "Test")
 public class ServoTuner extends OpMode {
 
-    private static final String[] NAMES = { "gate", "turnAngle" };
-    private static final double[]  START = { Shooter.GATE_CLOSE, Shooter.HOOD_POS };
+    private static final String[] NAMES = { "gate" };
+    private static final double[]  START = { Shooter.GATE_CLOSE };
 
     private static final double FINE = 0.01;
     private static final double COARSE = 0.05;

@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
+import com.bylazar.configurables.annotations.Configurable;
+
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 /**
@@ -11,6 +13,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;
  *
  * Put the numbers from "TUNE: Flywheel PIDF" here.
  */
+@Configurable   // live-tunable in Panels (http://192.168.43.1:8001)
 public class FlywheelPIDF {
     public static double KF = 0.00041;
     public static double KP = 0.002;

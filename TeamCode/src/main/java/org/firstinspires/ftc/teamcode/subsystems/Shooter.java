@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
+import com.bylazar.configurables.annotations.Configurable;
+
 import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
@@ -11,7 +13,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 
 /**
- * Flywheel + intake + gate + hood, shared by TeleOp and Auto.
+ * Flywheel (2 motors, see FlywheelMotors) + intake + gate, shared by TeleOp and Auto. No hood.
  *
  * The shooter is fixed to the robot and shoots straight forward. The WHOLE ROBOT turns to aim.
  *
@@ -26,6 +28,7 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
  * flywheel is at speed; or after AIM_TIMEOUT_SEC, so a shot can never hang.
  * While IDLE, the intake runs at setIntake(power).
  */
+@Configurable   // live-tunable in Panels (http://192.168.43.1:8001)
 public class Shooter {
 
     // ── Hive targets, written for RED. Blue = mirrored through the field center
@@ -46,9 +49,9 @@ public class Shooter {
     public static double MIDDLE_X_MIN = 48;
     public static double MIDDLE_X_MAX = 72;
 
-    // ── Flywheel (1 motor). Gains live in FlywheelPIDF (tune with "TUNE: Flywheel PIDF"). ─
+    // ── Flywheel (2 motors: names + directions in FlywheelMotors).
+    // Gains live in FlywheelPIDF (tune with "TUNE: Flywheel PIDF"). ─
     public static double AT_SPEED_TOLERANCE = 80; // ticks/s
-    public static DcMotorSimple.Direction FLYWHEEL_DIR = DcMotorSimple.Direction.REVERSE;
 
     // ── Shot timing (2025-26 values) ─────────────────────────────────────────
     public static double REV_TIMEOUT_SEC  = 2.0;  // max wait for flywheel to reach speed
@@ -76,11 +79,9 @@ public class Shooter {
     public static DcMotorSimple.Direction INTAKE_LEFT_DIR  = DcMotorSimple.Direction.FORWARD;
     public static DcMotorSimple.Direction INTAKE_RIGHT_DIR = DcMotorSimple.Direction.FORWARD;
 
-    // ── Gate + hood ──────────────────────────────────────────────────────────
+    // ── Gate ─────────────────────────────────────────────────────────────────
     public static double GATE_OPEN  = 0.91;
     public static double GATE_CLOSE = 0.75;
-    public static double HOOD_POS   = 0.3;  // used while USE_HOOD_LUT is false
-    public static boolean USE_HOOD_LUT = true;  // true = hood from LUT_HOOD by distance
 
     // ── Flywheel speed: fixed for every distance for now ────────────────────
     public static double  FIXED_VELOCITY = 1200;  // ticks/s, used while USE_VEL_LUT is false
@@ -89,17 +90,17 @@ public class Shooter {
     // The shooter's center is this far behind the robot center (for the LUT distance).
     private static final double SHOOTER_OFFSET_INCHES = 25.83 / 25.4;
 
-    // ── LUT: distance shooter→target (in) → flywheel velocity / hood ─
-    // Fill these from "TUNE: LUT Finder". LUT_DIST must be increasing; all rows the same length.
-    // Measured on the field. Below 25 in uses the 25 in values, above 55 in uses the 55 in values.
+    // ── LUT: distance shooter→target (in) → flywheel velocity (ticks/s) ─
+    // Fill these from "TUNE: LUT Finder". LUT_DIST must be increasing; both rows the same length.
+    // From the old robot (with a hood) - the new no-hood robot needs NEW values.
     public static double[] LUT_DIST = { 25,   30,   35,   40,   45,   50,   55   };
     public static double[] LUT_VEL  = { 1125, 1125, 1175, 1200, 1225, 1250, 1275 };
-    public static double[] LUT_HOOD = { 0.64, 0.74, 0.78, 0.78, 0.78, 0.78, 0.78 };
 
     public enum State { IDLE, AIMING, GATE_WAIT, SHOOT, RESET }
 
-    private final DcMotorEx flywheel, intakeLeft, intakeRight;
-    private final Servo hood, gate;
+    private final FlywheelMotors flywheel;
+    private final DcMotorEx intakeLeft, intakeRight;
+    private final Servo gate;
 
     private boolean isRed = true;
     private State state = State.IDLE;
@@ -113,7 +114,7 @@ public class Shooter {
     private final FlywheelPIDF flywheelPIDF = new FlywheelPIDF();
 
     // Manual overrides (LUT Finder). null = use the LUT.
-    private Double velOverride = null, hoodOverride = null;
+    private Double velOverride = null;
 
     private boolean aimReady = false;
     private double aimHeading = 0;
@@ -123,14 +124,10 @@ public class Shooter {
     private boolean cellChosen = false;
     private int cellSwitches = 0;
     private double targetX, targetY, realDist;
-    private double targetVel, flyVel, flyPower, hoodPos;
+    private double targetVel, flyVel, flyPower;
 
     public Shooter(HardwareMap hw) {
-        flywheel = hw.get(DcMotorEx.class, "flywheel");
-        flywheel.setDirection(FLYWHEEL_DIR); // also flips getVelocity(), so the speed loop stays positive
-        flywheel.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        flywheel.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
-        flywheel.setPower(0);
+        flywheel = new FlywheelMotors(hw);
 
         intakeLeft  = hw.get(DcMotorEx.class, "intakeLeft");
         intakeRight = hw.get(DcMotorEx.class, "intakeRight");
@@ -140,9 +137,7 @@ public class Shooter {
         intakeLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         intakeRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
-        hood = hw.get(Servo.class, "turnAngle");
         gate = hw.tryGet(Servo.class, "gate");
-        hood.setPosition(HOOD_POS);
         setGate(GATE_CLOSE);
     }
 
@@ -167,10 +162,9 @@ public class Shooter {
 
     public boolean isBusy() { return state != State.IDLE; }
 
-    /** Use these instead of the LUT (pass null to go back to the LUT). For finding LUT values. */
-    public void setOverride(Double flywheelVel, Double hood) {
+    /** Use this speed instead of the LUT (pass null to go back to the LUT). For finding LUT values. */
+    public void setOverride(Double flywheelVel) {
         velOverride = flywheelVel;
-        hoodOverride = hood;
     }
 
     /** Distance from the shooter to the hive cell, last loop. */
@@ -182,7 +176,6 @@ public class Shooter {
     public boolean aimingHigh() { return aimingHigh; }
     public double targetVelocity() { return targetVel; }
     public double flywheelVelocity() { return flyVel; }
-    public double hoodPosition() { return hoodPos; }
 
     public State state() { return state; }
 
@@ -230,8 +223,6 @@ public class Shooter {
         realDist = Math.hypot(targetX - shooterX, targetY - shooterY);
 
         targetVel = velOverride != null ? velOverride : (USE_VEL_LUT ? lut(LUT_DIST, LUT_VEL, realDist) : FIXED_VELOCITY);
-        hoodPos = hoodOverride != null ? hoodOverride : (USE_HOOD_LUT ? lut(LUT_DIST, LUT_HOOD, realDist) : HOOD_POS);
-        hood.setPosition(hoodPos);
 
         // ── Shot sequence ────────────────────────────────────────────────────
         flyVel = flywheel.getVelocity();
@@ -304,11 +295,15 @@ public class Shooter {
         t.addData("Target", "%s (%.0f, %.0f)   cell switches: %d", aimingHigh ? "HIGH" : "LOW", targetX, targetY, cellSwitches);
         t.addData("Distance", "%.1f in", realDist);
         t.addData("Aim heading", "%.1f°%s", Math.toDegrees(aimHeading), isBusy() ? (aimReady ? "  (lined up)" : "  (turning...)") : "");
-        t.addData("Hood", "%.2f%s", hoodPos, hoodOverride != null ? " (manual)" : "");
         t.addData("Shooter", state == State.SHOOT
                 ? "SHOOT (ball " + Math.min(ballsFed + 1, BALLS) + " of " + BALLS + ", " + ballsDetected + " seen hitting)"
                 : state.toString());
         t.addData("Flywheel", "target %.0f  actual %.0f  pwr %.2f", targetVel, flyVel, flyPower);
+
+        Graphs.add("Flywheel target", targetVel);
+        Graphs.add("Flywheel actual", flyVel);
+        Graphs.add("Flywheel power", flyPower);
+        Graphs.add("Distance to hive", realDist);
     }
 
     private void setState(State s) {

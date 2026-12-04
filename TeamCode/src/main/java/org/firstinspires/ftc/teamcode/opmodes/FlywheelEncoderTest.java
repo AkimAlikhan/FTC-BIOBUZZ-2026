@@ -2,37 +2,70 @@ package org.firstinspires.ftc.teamcode.opmodes;
 
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
-import com.qualcomm.robotcore.hardware.DcMotor;
-import com.qualcomm.robotcore.hardware.DcMotorEx;
 
-import org.firstinspires.ftc.teamcode.subsystems.Shooter;
+import org.firstinspires.ftc.teamcode.subsystems.FlywheelMotors;
+import org.firstinspires.ftc.teamcode.subsystems.Graphs;
+import org.firstinspires.ftc.teamcode.subsystems.Hubs;
 
 /**
- * Flywheel encoder check: prints getVelocity() (ticks/s).
- * Spin the wheel by hand, or hold RIGHT TRIGGER to drive it (power = trigger).
- * If velocity stays 0 while the wheel spins, the encoder cable is unplugged or in the wrong port.
+ * Set up the 2-motor flywheel: directions + encoder. Nothing else moves.
+ *
+ *   Square (□) HOLD   only motor 1 ("flywheel", has the encoder) at 30% power
+ *   Circle (○) HOLD   only motor 2 ("flywheel2") at 30% power
+ *   Right trigger     BOTH motors together (power = trigger)
+ *
+ * 1. Hold □: does the wheel spin the SHOOTING way? If not, flip FlywheelMotors.DIR_1.
+ * 2. Hold ○: same check for motor 2. If not, flip FlywheelMotors.DIR_2.
+ *    (Both must push the same way, or they fight each other.)
+ * 3. Hold the trigger: "Velocity" must be POSITIVE. If it reads 0, the encoder cable is
+ *    unplugged or on the wrong motor port. Write down the speed at full trigger (top speed).
+ *
+ * Directions can be flipped live in Panels (FlywheelMotors), then copy them into the code.
  */
-@TeleOp(name = "TEST: Flywheel Encoder", group = "Test")
+@TeleOp(name = "TEST: Flywheel Motors", group = "Test")
 public class FlywheelEncoderTest extends OpMode {
-    private DcMotorEx flywheel;
+    public static double SINGLE_POWER = 0.3;
+
+    private FlywheelMotors flywheel;
 
     @Override
     public void init() {
-        flywheel = hardwareMap.get(DcMotorEx.class, "flywheel");
-        flywheel.setDirection(Shooter.FLYWHEEL_DIR); // same direction as the TeleOp
-        flywheel.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-        flywheel.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        flywheel.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+        Hubs.bulkCachingAuto(hardwareMap);   // faster loops
+        flywheel = new FlywheelMotors(hardwareMap);
+        flywheel.resetEncoder();
     }
 
     @Override
     public void loop() {
-        flywheel.setPower(gamepad1.right_trigger);
+        // Re-apply directions every loop, so a flip made in Panels shows immediately.
+        flywheel.motor1.setDirection(FlywheelMotors.DIR_1);
+        flywheel.motor2.setDirection(FlywheelMotors.DIR_2);
 
-        telemetry.addData("Velocity (ticks/s)", "%.0f", flywheel.getVelocity());
-        telemetry.addData("Position (ticks)", flywheel.getCurrentPosition());
-        telemetry.addData("Power", "%.2f", gamepad1.right_trigger);
+        String running;
+        if (gamepad1.square) {
+            flywheel.motor1.setPower(SINGLE_POWER);
+            flywheel.motor2.setPower(0);
+            running = "motor 1 only (" + FlywheelMotors.NAME_1 + ")";
+        } else if (gamepad1.circle) {
+            flywheel.motor1.setPower(0);
+            flywheel.motor2.setPower(SINGLE_POWER);
+            running = "motor 2 only (" + FlywheelMotors.NAME_2 + ")";
+        } else {
+            flywheel.setPower(gamepad1.right_trigger);
+            running = gamepad1.right_trigger > 0.05 ? "both" : "none";
+        }
+
+        double vel = flywheel.getVelocity();
+        telemetry.addData("Running", running);
+        telemetry.addData("Velocity (ticks/s)", "%.0f   (motor 1 encoder, must be + when shooting)", vel);
+        telemetry.addData("Position (ticks)", flywheel.motor1.getCurrentPosition());
+        telemetry.addData("Directions", "DIR_1 = %s   DIR_2 = %s", FlywheelMotors.DIR_1, FlywheelMotors.DIR_2);
+        telemetry.addLine();
+        telemetry.addLine("□ hold = motor 1 alone | ○ hold = motor 2 alone | R2 = both");
+        telemetry.addLine("Each alone must spin the wheel the SHOOTING way.");
         telemetry.update();
+        Graphs.add("Flywheel velocity", vel);
+        Graphs.send();
     }
 
     @Override

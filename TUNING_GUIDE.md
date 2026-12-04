@@ -4,12 +4,21 @@ Do these in order. Each step builds on the one before it.
 
 | # | What | OpMode / tool | Result goes into |
 |---|---|---|---|
-| 0 | Hardware check | `TEST: Flywheel Encoder`, `TUNE: Servo Positions` | `subsystems/Shooter.java` |
+| 0 | Hardware check | `TEST: Flywheel Motors`, `TUNE: Servo Positions`, `TUNE: Synced Servos` | `FlywheelMotors`, `Shooter`, `SyncedServos` |
 | 1 | Pedro: drivetrain + odometry | AutoTune web page | `pedro/Constants.java` |
 | 2 | Pedro: Foresight (path following) | AutoTune web page | `pedro/Constants.java` |
 | 3 | Flywheel PIDF | `TUNE: Flywheel PIDF` | `subsystems/FlywheelPIDF.java` |
 | 4 | Shooting LUT | `TUNE: LUT Finder (start 24,24)` | `subsystems/Shooter.java` |
 | 5 | Check everything | `TEST: TeleOp (start 24,24)`, then the autos | |
+
+## Live tuning with Panels (no redeploy)
+
+Connect to the robot Wi-Fi and open **http://192.168.43.1:8001**.
+- **Configurables:** every `public static` value in `Shooter`, `FlywheelPIDF`, `HeadingPID` and `SyncedServos`
+  (LUT, gains, timings, aim points) can be changed while an OpMode runs. Changes apply instantly.
+- **Graph:** tick *Flywheel target / actual / power*, *Distance to hive*, *Heading error*, *Turn power*… to watch
+  them over time (e.g. see the flywheel dip and recover for each ball).
+- Panels changes are **not saved** either: when you like a value, copy it into the Java file, then `deploySloth`.
 
 **Values changed with the gamepad are lost when the Robot Controller app restarts.**
 Always copy the final numbers into the Java file, then rebuild and install (Run ▶ in Android Studio).
@@ -22,15 +31,21 @@ Use a **charged battery (above 13 V)** for all tuning. Flywheel speed, Foresight
 
 The Driver Hub config names are in [PEDRO3_NOTES.md](PEDRO3_NOTES.md#driver-hub-robot-configuration-names).
 
-**TEST: Flywheel Encoder**
-- Spin the flywheel by hand, or hold the right trigger to power it.
-- Velocity must go **positive** when the wheel spins the shooting direction. If it goes negative, flip `Shooter.FLYWHEEL_DIR`. If it stays 0, the encoder cable is loose or in the wrong port.
-- Hold the trigger fully and write down the top velocity (call it `Vmax`). You need it in step 3.
+**TEST: Flywheel Motors** (2 motors on one wheel, encoder on motor 1 `flywheel`)
+- Hold **□**: only motor 1 spins (30%). The wheel must spin the **shooting** way. If not, flip `FlywheelMotors.DIR_1`.
+- Hold **○**: only motor 2 (`flywheel2`). Same check; if not, flip `FlywheelMotors.DIR_2`. Both must push the same way, or they fight.
+- Hold **R2**: both. Velocity must be **positive**. If it stays 0, the encoder cable is loose or on the wrong motor.
+- Directions can be flipped live in Panels (FlywheelMotors). Copy the result into `FlywheelMotors.java`.
+- Hold R2 fully and write down the top velocity (`Vmax`). You need it in step 3. With 2 motors, kF will be lower than the old 1-motor value: retune it.
 
 **TUNE: Servo Positions**
 - D-pad left/right picks the servo. D-pad up/down moves it by 0.01, bumpers by 0.05.
 - Find gate open and closed, then put them in `Shooter.GATE_OPEN` and `GATE_CLOSE`.
-- Check the hood's usable range (the lowest and highest positions that don't bind).
+
+**TUNE: Synced Servos** (flower arm, `flowerLeft` + `flowerRight` on one shaft)
+- Calibrate each servo alone (the other goes limp): LOW = arm **down** (flower intake), HIGH = arm **up**.
+- TEST step: both together, listen for buzzing at the ends. Paste the 4 numbers into `SyncedServos.java`.
+- In TeleOp, **R1** toggles the arm down / up.
 
 ---
 
@@ -115,16 +130,15 @@ The real Shooter uses this exact controller, so the match TeleOp and autos behav
 
 ## 4. Shooting LUT (*TUNE: LUT Finder (start 24,24)*)
 
-The LUT maps **distance from the shooter to the target** to **flywheel speed** and **hood position**.
+The LUT maps **distance from the shooter to the target** to **flywheel speed** (no hood on this robot).
 
-Everything works like TeleOp (drive, turn-to-aim, LB to shoot, RT for intake), but speed and hood are manual:
+Everything works like TeleOp (drive, turn-to-aim, LB to shoot, RT for intake), but the flywheel speed is manual:
 
 | Button | Does |
 |---|---|
 | D-pad up / down | flywheel speed ±25 |
-| D-pad left / right | hood ∓ 0.02 |
 | B | load the current LUT value for this distance (starting point) |
-| A | **record** distance + speed + hood |
+| A | **record** distance + speed |
 | X | delete the last recorded point |
 
 **The robot starts at (24, 24, 90°):** the tile corner two tiles in from the audience wall and two tiles in from the red wall, facing away from the audience (+y). Place the **robot's center** exactly on that corner before pressing START. Triangle resets to the same spot, so you can drive back there and press it to re-sync. To use another spot, change `LutFinder.START_X / START_Y / START_HEADING_DEG`.
@@ -135,17 +149,15 @@ Steps:
 1. Choose the alliance in init (d-pad left for red, right for blue). The robot aims at that alliance's hive cell, picked by which half of the field it's in.
 2. Drive to about 40 in from the target (telemetry shows **Distance**). **Stop moving** before shooting, so every recorded shot is from a known spot.
 3. Press B to load the current LUT guess, then LB to shoot.
-4. Adjust: if shots go **short**, raise the speed (or the hood); if **long**, lower it. Keep going until 3 shots in a row score.
+4. Adjust: if shots go **short**, raise the speed; if **long**, lower it. Keep going until 3 shots in a row score.
 5. Press **A** to record.
 6. Move about 10 in farther and repeat, out to the longest shot you'll take (about 170 in).
 7. Telemetry (and the robot log, tag `LUT`) prints ready-to-paste lines:
    ```
    LUT_DIST = { 40, 50, ... };
    LUT_VEL  = { 1050, 1100, ... };
-   LUT_HOOD = { 0.45, 0.50, ... };
    ```
    Paste them into `subsystems/Shooter.java`, keeping `public static double[]` in front of each.
-8. If the hood changes with distance, set `Shooter.USE_HOOD_LUT = true`. While it's false, the hood stays at `HOOD_POS` (0.5).
 
 
 ---

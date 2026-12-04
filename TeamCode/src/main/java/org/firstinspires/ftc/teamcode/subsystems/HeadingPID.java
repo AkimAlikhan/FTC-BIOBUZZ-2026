@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
+import com.bylazar.configurables.annotations.Configurable;
+
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 /**
@@ -18,6 +20,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;
  * atTarget() is true once the robot has been within TOLERANCE_DEG, turning slower than
  * SETTLED_RATE_DEG, for SETTLE_SEC.
  */
+@Configurable   // live-tunable in Panels (http://192.168.43.1:8001)
 public class HeadingPID {
     public static double KP = 0.025;
     public static double KI = 0.0;

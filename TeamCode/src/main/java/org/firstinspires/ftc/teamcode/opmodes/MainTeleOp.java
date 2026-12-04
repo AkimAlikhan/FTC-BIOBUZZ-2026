@@ -1,5 +1,9 @@
 package org.firstinspires.ftc.teamcode.opmodes;
 
+import org.firstinspires.ftc.teamcode.subsystems.Graphs;
+
+import org.firstinspires.ftc.teamcode.subsystems.Hubs;
+
 import com.pedropathing.drivetrain.DrivePowers;
 import com.pedropathing.follower.ManualDrive;
 import com.pedropathing.localization.Localizer;
@@ -12,6 +16,7 @@ import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.subsystems.Field;
 import org.firstinspires.ftc.teamcode.subsystems.HeadingPID;
 import org.firstinspires.ftc.teamcode.subsystems.Shooter;
+import org.firstinspires.ftc.teamcode.subsystems.SyncedServos;
 
 /**
  * BIOBUZZ competition TeleOp.
@@ -28,6 +33,7 @@ import org.firstinspires.ftc.teamcode.subsystems.Shooter;
  *                   flywheel spins up -> gate opens -> 4 short feed pulses (flywheel recovers
  *                   between them) -> close gate, stop all
  *   Right trigger   intake in              Left trigger   intake out
+ *   Right bumper    flower arm: toggle DOWN (intake from the flower) / UP
  *   Triangle / Y    reset pose: red (24, 24, 90°), blue mirrored (120, 120, -90°)
  *
  * While shooting, the heading PID controls turning (right stick is ignored); you can still
@@ -53,6 +59,11 @@ public class MainTeleOp extends OpMode {
     protected Localizer localizer;
     protected Mecanum drivetrain;
     protected Shooter shooter;
+    protected SyncedServos flowerArm;     // null if "flowerLeft"/"flowerRight" aren't configured
+    private boolean flowerDown = false, lastRB = false;
+
+    // Flower arm positions (0 = LOW end = DOWN, 1 = HIGH end = UP; calibrate with "TUNE: Synced Servos").
+    public static double FLOWER_DOWN = 0, FLOWER_UP = 1;
     protected final HeadingPID headingPID = new HeadingPID();
 
     protected boolean isRed = true;
@@ -73,6 +84,7 @@ public class MainTeleOp extends OpMode {
 
     @Override
     public void init() {
+        Hubs.bulkCachingAuto(hardwareMap);   // faster loops
         localizer  = Constants.createLocalizer(hardwareMap);
         drivetrain = Constants.createDrivetrain(hardwareMap);
 
@@ -80,6 +92,7 @@ public class MainTeleOp extends OpMode {
         autoPose = useSavedPose() ? Field.loadPose(blackboard) : null;
         isRed    = useSavedPose() ? Field.loadRed(blackboard, true) : true;
         shooter  = new Shooter(hardwareMap);
+        flowerArm = SyncedServos.tryCreate(hardwareMap);   // doesn't move until START
     }
 
     @Override
@@ -102,6 +115,7 @@ public class MainTeleOp extends OpMode {
     @Override
     public void start() {
         shooter.setAlliance(isRed);
+        if (flowerArm != null) flowerArm.set(FLOWER_UP);
         localizer.setPose(autoPose != null ? autoPose : startPose());
     }
 
@@ -117,6 +131,9 @@ public class MainTeleOp extends OpMode {
         // ── Shooter (computes the aim heading for this pose) ─────────────────
         shooter.setIntake(gamepad1.right_trigger - gamepad1.left_trigger);
         if (gamepad1.left_bumper) shooter.shoot();
+        if (gamepad1.right_bumper && !lastRB) flowerDown = !flowerDown;
+        lastRB = gamepad1.right_bumper;
+        if (flowerArm != null) flowerArm.set(flowerDown ? FLOWER_DOWN : FLOWER_UP);
         extraControls(pose);
         shooter.update(pose);
 
@@ -143,9 +160,12 @@ public class MainTeleOp extends OpMode {
         telemetry.addData("Alliance", isRed ? "RED" : "BLUE");
         telemetry.addData("Robot", "x %.1f  y %.1f  h %.1f°", pose.x(), pose.y(), Math.toDegrees(pose.heading()));
         shooter.addTelemetry(telemetry);
+        telemetry.addData("Flower arm", flowerArm == null ? "not configured" : (flowerDown ? "DOWN (R1)" : "UP (R1)"));
         if (shooter.isBusy()) telemetry.addData("Heading error", "%.1f°", headingPID.errorDeg());
+        Graphs.add("Heading error", shooter.isBusy() ? headingPID.errorDeg() : 0);
         extraTelemetry();
         telemetry.update();
+        Graphs.send();
     }
 
     @Override

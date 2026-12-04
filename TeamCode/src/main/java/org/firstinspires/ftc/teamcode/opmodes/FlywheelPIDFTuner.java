@@ -1,5 +1,9 @@
 package org.firstinspires.ftc.teamcode.opmodes;
 
+import org.firstinspires.ftc.teamcode.subsystems.Graphs;
+
+import org.firstinspires.ftc.teamcode.subsystems.Hubs;
+
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -7,6 +11,7 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
+import org.firstinspires.ftc.teamcode.subsystems.FlywheelMotors;
 import org.firstinspires.ftc.teamcode.subsystems.FlywheelPIDF;
 import org.firstinspires.ftc.teamcode.subsystems.Shooter;
 
@@ -29,7 +34,8 @@ public class FlywheelPIDFTuner extends OpMode {
     private static final String[] NAMES = { "kF", "kP", "kI", "kD" };
     private static final double[] STEPS = { 0.00001, 0.0001, 0.00001, 0.00001 };
 
-    private DcMotorEx flywheel, intakeLeft, intakeRight;
+    private FlywheelMotors flywheel;              // both flywheel motors, encoder on motor 1
+    private DcMotorEx intakeLeft, intakeRight;
     private Servo gate;
     private final FlywheelPIDF pidf = new FlywheelPIDF();
 
@@ -48,11 +54,8 @@ public class FlywheelPIDFTuner extends OpMode {
 
     @Override
     public void init() {
-        flywheel = hardwareMap.get(DcMotorEx.class, "flywheel");
-        flywheel.setDirection(Shooter.FLYWHEEL_DIR);
-        flywheel.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        flywheel.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
-        flywheel.setPower(0);
+        Hubs.bulkCachingAuto(hardwareMap);   // faster loops
+        flywheel = new FlywheelMotors(hardwareMap);
 
         intakeLeft  = hardwareMap.tryGet(DcMotorEx.class, "intakeLeft");
         intakeRight = hardwareMap.tryGet(DcMotorEx.class, "intakeRight");
@@ -106,6 +109,10 @@ public class FlywheelPIDFTuner extends OpMode {
             avgAbsError = 0.95 * avgAbsError + 0.05 * Math.abs(error);
         }
 
+        Graphs.add("Flywheel target", spinning ? target : 0);
+        Graphs.add("Flywheel actual", vel);
+        Graphs.add("Flywheel power", power);
+
         // ── Telemetry ────────────────────────────────────────────────────────
         telemetry.addData("Spinning", spinning ? "ON  (A to stop)" : "off (A to start)");
         telemetry.addData("Target", "%.0f ticks/s", target);
@@ -126,6 +133,7 @@ public class FlywheelPIDFTuner extends OpMode {
                 FlywheelPIDF.KF, FlywheelPIDF.KP, FlywheelPIDF.KI, FlywheelPIDF.KD));
         telemetry.addLine("A spin | DPAD U/D target | DPAD L/R gain | RB/LB +/- | RT x10 | Y zero | B feed");
         telemetry.update();
+        Graphs.send();
     }
 
     @Override

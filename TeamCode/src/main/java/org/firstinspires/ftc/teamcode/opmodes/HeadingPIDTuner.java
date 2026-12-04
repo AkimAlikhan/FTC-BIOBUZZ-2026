@@ -1,5 +1,9 @@
 package org.firstinspires.ftc.teamcode.opmodes;
 
+import org.firstinspires.ftc.teamcode.subsystems.Graphs;
+
+import org.firstinspires.ftc.teamcode.subsystems.Hubs;
+
 import com.pedropathing.drivetrain.DrivePowers;
 import com.pedropathing.localization.Localizer;
 import com.pedropathing.math.Pose;
@@ -63,6 +67,7 @@ public class HeadingPIDTuner extends OpMode {
 
     @Override
     public void init() {
+        Hubs.bulkCachingAuto(hardwareMap);   // faster loops
         localizer  = Constants.createLocalizer(hardwareMap);
         drivetrain = Constants.createDrivetrain(hardwareMap);
         shooter    = new Shooter(hardwareMap);
@@ -140,6 +145,10 @@ public class HeadingPIDTuner extends OpMode {
         }
         drivetrain.drive(powers, true);
 
+        Graphs.add("Heading error", Double.isNaN(target) ? 0 : pid.errorDeg());
+        Graphs.add("Turn power", powers.turn());
+        Graphs.add("Turn rate", Math.toDegrees(rate));
+
         // ── Telemetry ────────────────────────────────────────────────────────
         telemetry.addData("Mode", mode == Mode.SEQUENCE ? "TURN TEST (step " + (stepIndex + 1) + " of " + STEPS_DEG.length + ")"
                 : mode == Mode.HIVE ? "FACING HIVE" : "manual (sticks)");
@@ -165,6 +174,7 @@ public class HeadingPIDTuner extends OpMode {
                 HeadingPID.KP, HeadingPID.KI, HeadingPID.KD, HeadingPID.KS, HeadingPID.MAX_TURN, HeadingPID.KS_FADE_DEG));
         telemetry.addLine("✕ turn test | □ face hive | ○ stop | △ reset pose | DPAD L/R pick | DPAD U/D change");
         telemetry.update();
+        Graphs.send();
     }
 
     @Override

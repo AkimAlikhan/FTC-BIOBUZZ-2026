@@ -1,6 +1,7 @@
 repositories {
     mavenCentral()
     maven { url 'https://repo.dairy.foundation/releases/'}
+    maven { url 'https://mymaven.bylazar.com/releases' } // Panels
     google() // Needed for androidx
 }
 
@@ -17,4 +18,7 @@ dependencies {
 
     implementation 'com.pedropathing:revhub:3.0.2'
     implementation 'com.pedropathing:tuning:1.0.3'
+
+    // Panels: live tuning + graphs in a browser (http://192.168.43.1:8001). 1.0.16+ works with Sloth.
+    implementation 'com.bylazar:fullpanels:1.0.20'
 }
